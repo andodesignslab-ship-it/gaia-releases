@@ -88,6 +88,7 @@ class DensityDataEntryDialog(QDialog):
         # Cross-test pulls — looked up once at open time.
         self._w_pulled = self._lookup_w_from_mc()
         self._gs_pulled = self._lookup_gs_from_sg()
+        self._mc_bulk = self._lookup_bulk_from_mc()
 
         self.setWindowTitle(
             f"Density — {sample.label}"
@@ -282,6 +283,48 @@ class DensityDataEntryDialog(QDialog):
         body.addWidget(ss_lbl)
         body.addWidget(self._wet_sub_specimen)
 
+        # Source of ρ_wet / ρ_d: ring measured here, or the MC record
+        # (only when MC measured the specimen volume → volumetric w exists).
+        src_lbl = QLabel("WET / DRY DENSITY SOURCE")
+        src_lbl.setStyleSheet(self._small_cap_style())
+        self._wet_source_combo = QComboBox()
+        self._wet_source_combo.addItem("Measured here — ring geometry + masses", "ring")
+        self._wet_source_combo.addItem(
+            "From Moisture Content record (MC measured volume → volumetric w)",
+            "mc_record",
+        )
+        if self._mc_bulk is None:
+            item = self._wet_source_combo.model().item(1)
+            item.setEnabled(False)
+            self._wet_source_combo.setItemData(
+                1, "Not available: the MC record for this sample has no "
+                   "measured specimen volume / volumetric water content.",
+                Qt.ToolTipRole,
+            )
+        body.addWidget(src_lbl)
+        body.addWidget(self._wet_source_combo)
+
+        self._mc_bulk_lbl = QLabel()
+        self._mc_bulk_lbl.setWordWrap(True)
+        self._mc_bulk_lbl.setStyleSheet(
+            "font-family: 'Cambria', serif; font-size: 13px; color: #1c1a15;"
+        )
+        if self._mc_bulk is not None:
+            mb = self._mc_bulk
+            self._mc_bulk_lbl.setText(
+                f"<b>From MC:</b> ρ_wet = {mb['wet_bulk_density_g_cm3']:.3f} g/cm³   ·   "
+                f"ρ_d = {mb['dry_bulk_density_g_cm3']:.3f} g/cm³   ·   "
+                f"V = {mb['volume_cm3']:.2f} cm³   ·   "
+                f"θv = {mb['volumetric_water_content_pct']:.2f} %"
+            )
+        body.addWidget(self._mc_bulk_lbl)
+
+        # Everything below belongs to the ring route.
+        self._ring_host = QWidget()
+        ring_layout = QVBoxLayout(self._ring_host)
+        ring_layout.setContentsMargins(0, 0, 0, 0)
+        ring_layout.setSpacing(8)
+
         # Geometry mode picker
         gm_lbl = QLabel("RING GEOMETRY")
         gm_lbl.setStyleSheet(self._small_cap_style())
@@ -291,15 +334,15 @@ class DensityDataEntryDialog(QDialog):
         self._wet_geom_combo.currentIndexChanged.connect(
             self._render_wet_geom_fields
         )
-        body.addWidget(gm_lbl)
-        body.addWidget(self._wet_geom_combo)
+        ring_layout.addWidget(gm_lbl)
+        ring_layout.addWidget(self._wet_geom_combo)
 
         # Dynamic geometry fields host
         self._wet_geom_host = QWidget()
         self._wet_geom_layout = QVBoxLayout(self._wet_geom_host)
         self._wet_geom_layout.setContentsMargins(0, 4, 0, 4)
         self._wet_geom_layout.setSpacing(8)
-        body.addWidget(self._wet_geom_host)
+        ring_layout.addWidget(self._wet_geom_host)
         self._render_wet_geom_fields()
 
         # Masses
@@ -313,9 +356,32 @@ class DensityDataEntryDialog(QDialog):
             box = self._labeled_field(label, "g", spin)
             mass_grid.addLayout(box)
             self._wet_widgets[key] = spin
-        body.addLayout(mass_grid)
+        ring_layout.addLayout(mass_grid)
+        body.addWidget(self._ring_host)
 
+        # Saturation toggle → porosity n = (ρ_wet − ρ_d)/ρ_w
+        self._saturated_check = QCheckBox(
+            "Wet specimen was 100 % saturated (S = 1) — derive porosity "
+            "n = (ρ_wet − ρ_d) / ρ_w"
+        )
+        self._saturated_check.setToolTip(
+            "Tick only if every pore was filled with water when the wet mass "
+            "was taken (e.g. specimen saturated from below before weighing). "
+            "Porosity is then the volume of water per unit volume of soil."
+        )
+        body.addWidget(self._saturated_check)
+
+        self._wet_source_combo.currentIndexChanged.connect(self._on_wet_source_changed)
+        self._on_wet_source_changed()
         return section
+
+    def _wet_source(self) -> str:
+        return self._wet_source_combo.currentData() or "ring"
+
+    def _on_wet_source_changed(self, *_a) -> None:
+        from_mc = self._wet_source() == "mc_record"
+        self._ring_host.setVisible(not from_mc)
+        self._mc_bulk_lbl.setVisible(self._mc_bulk is not None)
 
     def _build_dry_bulk_summary(self) -> QFrame:
         """Read-only summary panel: shows where w is coming from (or
@@ -700,6 +766,27 @@ class DensityDataEntryDialog(QDialog):
         }
         return float(w), meta
 
+    def _lookup_bulk_from_mc(self) -> dict[str, Any] | None:
+        """MC's own measured ρ_wet / ρ_d — only when MC measured the
+        specimen volume (volumetric w exists). Ignores MC records whose
+        ρ_d was itself pulled from Density, to avoid a circular source."""
+        rec = mc_storage.load_record(self._project, self._sample.label)
+        if rec is None:
+            return None
+        res = rec.get("results", {}) or {}
+        if res.get("bulk_density_source") != "measured":
+            return None
+        keys = ("wet_bulk_density_g_cm3", "dry_bulk_density_g_cm3",
+                "volume_cm3", "volumetric_water_content_pct")
+        vals = {k: res.get(k) for k in keys}
+        if not all(isinstance(v, (int, float)) and v > 0 for v in vals.values()):
+            return None
+        out = {k: float(v) for k, v in vals.items()}
+        w = res.get("gravimetric_water_content_pct")
+        if isinstance(w, (int, float)):
+            out["gravimetric_water_content_pct"] = float(w)
+        return out
+
     def _lookup_gs_from_sg(self) -> tuple[float, dict[str, Any]] | None:
         """Pull specific gravity from this sample's SG record.
 
@@ -735,6 +822,9 @@ class DensityDataEntryDialog(QDialog):
             if isinstance(v, (int, float)):
                 spin.setValue(float(v))
         self._wet_sub_specimen.setText(str(wet.get("sub_specimen_label", "")))
+        if wet.get("source") == "mc_record" and self._mc_bulk is not None:
+            self._wet_source_combo.setCurrentIndex(1)
+        self._saturated_check.setChecked(bool(wet.get("saturated")))
 
         geom = wet.get("geometry") or {}
         if geom.get("mode"):
@@ -826,6 +916,7 @@ class DensityDataEntryDialog(QDialog):
             inputs,
             w_pct_from_mc=w_pct,
             gs_from_sg=gs,
+            mc_bulk=self._mc_bulk,
         )
 
         balance_id = self._balance_combo.currentData() or ""
@@ -901,12 +992,19 @@ class DensityDataEntryDialog(QDialog):
                 f"ρ_wet  = {r.wet_bulk_density_g_cm3:.3f} g/cm³"
             )
         if r.dry_bulk_density_g_cm3 is not None:
-            lines.append(
-                f"ρ_d    = {r.dry_bulk_density_g_cm3:.3f} g/cm³"
-                f"   (w from MC = {r.w_used_pct:.2f} %)"
-            )
+            if r.bulk_density_source == "mc_record":
+                note = "   (ρ_wet and ρ_d from MC record)"
+            else:
+                note = (f"   (w from MC = {r.w_used_pct:.2f} %)"
+                        if r.w_used_pct is not None else "")
+            lines.append(f"ρ_d    = {r.dry_bulk_density_g_cm3:.3f} g/cm³{note}")
         else:
             lines.append("ρ_d    = pending — run MC for this sample")
+        if r.porosity is not None:
+            lines.append(
+                f"n      = {r.porosity:.4f}   ·   e = {r.void_ratio:.4f}"
+                "   (100 % saturated: n = (ρ_wet − ρ_d)/ρ_w)"
+            )
         if r.max_dry_bulk_density_g_cm3 is not None:
             lines.append(
                 f"ρ_d,max = {r.max_dry_bulk_density_g_cm3:.3f} g/cm³"
@@ -939,20 +1037,25 @@ class DensityDataEntryDialog(QDialog):
                 "if none exist."
             )
 
-        # Wet-bulk required fields
-        for key, spin in self._wet_widgets.items():
-            if spin.value() <= 0:
-                errs.append(f"Wet bulk: {key} must be > 0.")
-        for key, spin in self._wet_geom_widgets.items():
-            if spin.value() <= 0:
-                spec = GEOMETRY_FIELD_SPECS.get(key)
-                label = spec.label if spec else key
-                errs.append(f"Ring geometry: {label} must be > 0.")
-        # Wet+ must exceed wet-empty
-        e = self._wet_widgets["ring_mass_empty_g"].value()
-        w = self._wet_widgets["ring_plus_wet_soil_g"].value()
-        if e > 0 and w > 0 and w <= e:
-            errs.append("Ring + wet soil must be greater than empty ring mass.")
+        # Wet-bulk required fields (ring route only — MC route has no inputs)
+        if self._wet_source() == "mc_record":
+            if self._mc_bulk is None:
+                errs.append("Wet density source is MC, but the MC record has "
+                            "no measured specimen volume.")
+        else:
+            for key, spin in self._wet_widgets.items():
+                if spin.value() <= 0:
+                    errs.append(f"Wet bulk: {key} must be > 0.")
+            for key, spin in self._wet_geom_widgets.items():
+                if spin.value() <= 0:
+                    spec = GEOMETRY_FIELD_SPECS.get(key)
+                    label = spec.label if spec else key
+                    errs.append(f"Ring geometry: {label} must be > 0.")
+            # Wet+ must exceed wet-empty
+            e = self._wet_widgets["ring_mass_empty_g"].value()
+            w = self._wet_widgets["ring_plus_wet_soil_g"].value()
+            if e > 0 and w > 0 and w <= e:
+                errs.append("Ring + wet soil must be greater than empty ring mass.")
 
         # Max section
         if self._max_check.isChecked():
@@ -1006,10 +1109,16 @@ class DensityDataEntryDialog(QDialog):
 
         wet: dict[str, Any] = {
             "sub_specimen_label": self._wet_sub_specimen.text().strip(),
-            "geometry": geom,
+            "source": self._wet_source(),
+            "saturated": self._saturated_check.isChecked(),
         }
-        for key, spin in self._wet_widgets.items():
-            wet[key] = round(spin.value(), spin.decimals())
+        if self._wet_source() == "mc_record":
+            # Snapshot of what was pulled, for the audit trail.
+            wet["mc_values"] = dict(self._mc_bulk or {})
+        else:
+            wet["geometry"] = geom
+            for key, spin in self._wet_widgets.items():
+                wet[key] = round(spin.value(), spin.decimals())
 
         inputs: dict[str, Any] = {"wet_bulk": wet}
 

@@ -23,7 +23,7 @@ from typing import Any
 
 from .protocol import (
     KC_CONSTANT, KC_G, KC_MU, KC_RHO_W, RHO_W_POROSITY,
-    RHO_D_MEASURED, RHO_D_ESTIMATED, N_FROM_GS, N_FROM_WHC, ROUTES,
+    RHO_D_MEASURED, RHO_D_ESTIMATED, N_FROM_GS, N_FROM_WHC, N_MEASURED, ROUTES,
     route_key, route_label,
 )
 
@@ -137,6 +137,8 @@ class KCResult:
     void_ratio: float | None
     k20_cm_s: float | None
     warnings: list[str] = field(default_factory=list)
+    rho_d_source: str | None = None      # e.g. "Density test", "Moisture Content"
+    n_source: str | None = None          # N_FROM_GS | N_MEASURED
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -148,32 +150,46 @@ def compute_kc_psd(
     rho_d: float | None,
     gs: float | None,
     gs_source: str,
+    *,
+    rho_d_source: str | None = None,
+    n_measured: float | None = None,
+    use_measured_n: bool = True,
 ) -> KCResult:
+    """Porosity: a measured n (Density, saturated specimen) is used when
+    available and `use_measured_n`; otherwise n = 1 − ρd/(Gs·ρw)."""
     warnings: list[str] = []
     n = e = k = None
+    n_src = None
     if d10_mm is None or d10_mm <= 0:
         warnings.append("D10 not available — PSD curve does not reach 10 % finer, "
                         "or no PSD test recorded.")
         d10_mm = None
-    if rho_d is None:
-        warnings.append("Dry density pending — Density test not yet recorded.")
-    if gs is None or gs <= 0:
-        warnings.append("Gs not available — record SG or use an assumed Gs.")
-        gs = None
-    if rho_d is not None and gs:
-        n = porosity_from_gs(rho_d, gs)
-        if not _valid_n(n):
-            warnings.append(f"Computed porosity n = {n:.4f} is outside 0–1; "
-                            "check ρd and Gs.")
-            n = None
-        else:
-            e = n / (1.0 - n)
+    if use_measured_n and _valid_n(n_measured):
+        n, n_src = float(n_measured), N_MEASURED
+        if gs is None or gs <= 0:
+            gs = None
+    else:
+        if rho_d is None:
+            warnings.append("Dry density pending — record Density, or MC with "
+                            "specimen volume.")
+        if gs is None or gs <= 0:
+            warnings.append("Gs not available — record SG or use an assumed Gs.")
+            gs = None
+        if rho_d is not None and gs:
+            n = porosity_from_gs(rho_d, gs)
+            n_src = N_FROM_GS
+            if not _valid_n(n):
+                warnings.append(f"Computed porosity n = {n:.4f} is outside 0–1; "
+                                "check ρd and Gs.")
+                n = n_src = None
+    if n is not None:
+        e = n / (1.0 - n)
     if n is not None and d10_mm:
         k = k_kozeny_carman(d10_mm, n)
     return KCResult(
         d10_mm=d10_mm, d10_source=d10_source, rho_d=rho_d, gs=gs,
         gs_source=gs_source, porosity=n, void_ratio=e, k20_cm_s=k,
-        warnings=warnings,
+        warnings=warnings, rho_d_source=rho_d_source, n_source=n_src,
     )
 
 
@@ -223,9 +239,10 @@ class KCOrganicResult:
 
 
 def default_route_order(whc_measured: bool) -> list[str]:
-    """Measured data first: measured ρd + Gs → measured ρd + measured WHC →
+    """Measured data first: measured n → measured ρd + Gs → measured ρd + measured WHC →
     Adams ρd + Gs → Adams ρd + WHC → measured ρd + estimated WHC."""
-    order = [route_key(RHO_D_MEASURED, N_FROM_GS)]
+    order = [route_key(RHO_D_MEASURED, N_MEASURED),
+             route_key(RHO_D_MEASURED, N_FROM_GS)]
     if whc_measured:
         order.append(route_key(RHO_D_MEASURED, N_FROM_WHC))
     order += [route_key(RHO_D_ESTIMATED, N_FROM_GS),
@@ -245,6 +262,7 @@ def compute_kc_organic(
     whc_measured_pct: float | None,
     reference: dict[str, Any],
     preferred_route: str | None = None,
+    n_measured: float | None = None,
 ) -> KCOrganicResult:
     """Evaluate every (ρd source × n method) route and pick one to adopt.
 
@@ -293,6 +311,11 @@ def compute_kc_organic(
         if rho is None:
             note = ("Density test not recorded" if rho_src == RHO_D_MEASURED
                     else "LOI not recorded")
+        elif n_src == N_MEASURED:
+            if n_measured is None:
+                note = "Porosity not measured (Density: mark specimen 100 % saturated)"
+            else:
+                n = float(n_measured)
         elif n_src == N_FROM_GS:
             if gs is None:
                 note = "Gs not available"

@@ -26,7 +26,7 @@ from ..tests.kozeny_carman import calc, report as kc_report, sources
 from ..tests.kozeny_carman import reference as kc_reference
 from ..tests.kozeny_carman.protocol import (
     D10_SOURCE_LABELS, D10_SOURCES, DEFAULT_ASSUMED_GS, EQUATIONS, GS_ASSUMED,
-    GS_MEASURED, ROUTES, route_key, route_label,
+    GS_MEASURED, N_MEASURED, ROUTES, route_key, route_label,
 )
 
 _LABEL = "font-family: 'Cambria', serif; font-size: 13px; color: #1c1a15;"
@@ -205,15 +205,31 @@ class KCTab(_KCBaseTab):
 
     def __init__(self, project: Project, sample: Sample, parent: QWidget | None = None) -> None:
         super().__init__(project, sample, parent)
-        rho = self._inputs.rho_d
-        dl = QLabel(f"Dry density (Density test):  ρd = {rho:.3f} g/cm³" if rho is not None
-                    else "Dry density:  Pending — Density test not yet recorded")
+        si = self._inputs
+        rho = si.rho_d
+        dl = QLabel(f"Dry density:  ρd = {rho:.3f} g/cm³   ({si.rho_d_source})" if rho is not None
+                    else "Dry density:  Pending — record Density, or MC with specimen volume")
         dl.setStyleSheet(_LABEL)
+        dl.setWordWrap(True)
         self._layout.addWidget(dl)
+
+        n_row = QHBoxLayout()
+        nl = QLabel("Porosity:")
+        nl.setStyleSheet(_LABEL)
+        self._n_combo = QComboBox()
+        if si.n_measured is not None:
+            self._n_combo.addItem(
+                f"Measured — n = {si.n_measured:.4f} (Density, saturated specimen)", N_MEASURED)
+        self._n_combo.addItem("From ρd and Gs — n = 1 − ρd/(Gs·ρw)", "gs")
+        self._n_combo.currentIndexChanged.connect(lambda *_: self.recalculate())
+        n_row.addWidget(nl)
+        n_row.addWidget(self._n_combo)
+        n_row.addStretch()
+        self._layout.addLayout(n_row)
 
         box, self._res = self._result_box()
         self._layout.addWidget(box)
-        self._equations(("kc", "n_gs", "e"))
+        self._equations(("kc", "n_sat", "n_gs", "e"))
         self._actions()
         self._layout.addStretch()
         self._ready = True
@@ -222,14 +238,22 @@ class KCTab(_KCBaseTab):
     def _compute(self) -> calc.KCResult:
         d10, src = self._d10()
         gs, gs_src = self._gs()
-        return calc.compute_kc_psd(d10, src, self._inputs.rho_d, gs, gs_src)
+        si = self._inputs
+        return calc.compute_kc_psd(
+            d10, src, si.rho_d, gs, gs_src,
+            rho_d_source=si.rho_d_source, n_measured=si.n_measured,
+            use_measured_n=self._n_combo.currentData() == N_MEASURED,
+        )
 
     def _render(self) -> None:
         r = self._compute()
         lines = [
             f"D10 = {_fmt(r.d10_mm, '.4f', 'mm')}",
             f"Gs = {_fmt(r.gs, '.3f')}  ({'measured' if r.gs_source == GS_MEASURED else 'assumed'})",
-            f"Porosity n = {_fmt(r.porosity, '.4f')}   ·   Void ratio e = {_fmt(r.void_ratio, '.4f')}",
+            f"Porosity n = {_fmt(r.porosity, '.4f')}"
+            + ("  (measured — saturated specimen)" if r.n_source == N_MEASURED
+               else "  (from ρd and Gs)" if r.porosity is not None else "")
+            + f"   ·   Void ratio e = {_fmt(r.void_ratio, '.4f')}",
             f"<b>k₂₀ = {_fmt(r.k20_cm_s, '.2e', 'cm/s')}</b>",
         ]
         if r.warnings:
@@ -264,6 +288,8 @@ class KCOrganicTab(_KCBaseTab):
             f"LOI = {_fmt(si.loi_pct, '.2f', '%')}"
             + ("" if si.loi_pct is not None else "  (Pending — LOI not yet recorded)")
             + f"   ·   Measured ρd = {_fmt(si.rho_d, '.3f', 'g/cm³')}"
+            + (f" ({si.rho_d_source})" if si.rho_d_source else "")
+            + f"   ·   Measured n = {_fmt(si.n_measured, '.4f')}"
             + f"   ·   Measured WHC = {_fmt(si.whc_pct, '.1f', '%')}"
         )
         info.setStyleSheet(_LABEL)
@@ -300,7 +326,7 @@ class KCOrganicTab(_KCBaseTab):
 
         box, self._res = self._result_box()
         self._layout.addWidget(box)
-        self._equations(("kc", "n_gs", "n_whc", "adams", "whc_som"))
+        self._equations(("kc", "n_sat", "n_gs", "n_whc", "adams", "whc_som"))
 
         ref_btn = QPushButton("Reference relations…")
         ref_btn.setObjectName("secondary")
@@ -319,6 +345,7 @@ class KCOrganicTab(_KCBaseTab):
             d10, src, self._inputs.loi_pct, gs, gs_src,
             self._inputs.rho_d, self._inputs.whc_pct, self._ref,
             preferred_route=None if pref == _AUTO else pref,
+            n_measured=self._inputs.n_measured,
         )
 
     def _render(self) -> None:

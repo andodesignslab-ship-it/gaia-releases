@@ -270,6 +270,22 @@ def _append_wet_bulk_section(
         "known_volume": "Known volume (direct)",
     }.get(mode, mode or "—")
 
+    if wet.get("source") == "mc_record":
+        rows_mc: list[tuple[str, str]] = [
+            ("Sub-specimen label", _fmt_text(wet.get("sub_specimen_label"))),
+            ("Source", "Moisture Content record (measured volume)"),
+            ("Equation", "ρ_wet = M_wet / V ,  ρ_d = M_dry / V"),
+            ("Specimen volume (MC)",
+             _fmt_num(results.get("wet_specimen_volume_cm3"), 3, "cm³")),
+            ("Volumetric water content θv (MC)",
+             _fmt_num((wet.get("mc_values") or {}).get(
+                 "volumetric_water_content_pct"), 2, "%")),
+            ("Wet bulk density (ρ_wet)",
+             _fmt_num(results.get("wet_bulk_density_g_cm3"), 3, "g/cm³")),
+        ]
+        story.append(_kv_table(rows_mc, emphasis_last=True))
+        return
+
     rows: list[tuple[str, str]] = [
         ("Sub-specimen label", _fmt_text(wet.get("sub_specimen_label"))),
         ("Ring mass (empty)",
@@ -337,7 +353,22 @@ def _append_dry_bulk_section(
         ("Dry bulk density (ρ_d)",
          _fmt_num(rd, 3, "g/cm³")),
     ]
+    if results.get("bulk_density_source") == "mc_record":
+        rows[2] = ("Dry bulk density (ρ_d)",
+                   _fmt_num(rd, 3, "g/cm³") + "  (from MC record)")
     story.append(_kv_table(rows, emphasis_last=True))
+
+    if results.get("specimen_saturated"):
+        n = results.get("porosity")
+        rows_n = [
+            ("Wet specimen state", "100 % saturated (S = 1) — marked by user"),
+            ("Equation", "n = (ρ_wet − ρ_d) / ρ_w ;  e = n / (1 − n)"),
+            ("Water density ρ_w", "0.99821 g/cm³ (20 °C)"),
+            ("Void ratio (e)", _fmt_num(results.get("void_ratio"), 4)),
+            ("Porosity (n)", _fmt_num(n, 4) if n is not None
+                             else "Not computed — see warnings"),
+        ]
+        story.append(_kv_table(rows_n, emphasis_last=True))
 
 
 def _append_max_density_section(

@@ -178,8 +178,11 @@ def generate_psd_report(project: Project, sample: Sample, r: KCResult) -> Path:
 
     story.append(Paragraph("01 · SOURCES", st["section"]))
     story.append(_kv_table(_source_rows(r.d10_source, r.gs_source, [
-        ("Dry density source", "Density test (ASTM D7263)" if r.rho_d is not None
-         else "Pending — Density not yet recorded"),
+        ("Dry density source", (r.rho_d_source or "Density test (ASTM D7263)")
+         if r.rho_d is not None else "Pending — Density / MC volume not yet recorded"),
+        ("Porosity source", "Measured — Density test, 100 % saturated wet specimen"
+         if r.n_source == "measured" else "Computed from ρd and Gs"
+         if r.porosity is not None else "—"),
     ])))
 
     story.append(Paragraph("02 · INPUTS", st["section"]))
@@ -195,7 +198,7 @@ def generate_psd_report(project: Project, sample: Sample, r: KCResult) -> Path:
     story.append(_kv_table([("k20 (Kozeny–Carman)", _k(r.k20_cm_s))]))
 
     story.append(Paragraph("04 · METHOD", st["section"]))
-    for key in ("kc", "n_gs", "e"):
+    for key in (("kc", "n_sat", "e") if r.n_source == "measured" else ("kc", "n_gs", "e")):
         story.append(Paragraph(EQUATIONS[key], st["mono"]))
     story.append(Paragraph(
         "Estimate from grain size and porosity only; assumes saturated, "
@@ -280,7 +283,7 @@ def generate_om_report(
     tbl.setStyle(TableStyle(style))
     story.append(tbl)
     story.append(Paragraph(
-        "> = adopted route. Default: measured data first (measured ρd + Gs), "
+        "> = adopted route. Default: measured data first (measured n, then measured ρd + Gs), "
         "then LOI-based estimates.", st["note"]))
 
     story.append(Paragraph("04 · RESULT", st["section"]))
@@ -291,7 +294,7 @@ def generate_om_report(
     ]))
 
     story.append(Paragraph("05 · METHOD", st["section"]))
-    for key in ("kc", "n_gs", "n_whc", "e", "adams", "whc_som"):
+    for key in ("kc", "n_sat", "n_gs", "n_whc", "e", "adams", "whc_som"):
         story.append(Paragraph(EQUATIONS[key], st["mono"]))
     rr, wr = ref["rho_d_relation"], ref["whc_relation"]
     story.append(Spacer(1, 4))

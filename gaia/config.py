@@ -39,7 +39,7 @@ PROJECT_SUBFOLDERS: tuple[str, ...] = (
 
 APP_NAME: str = "GAIA"
 APP_TAGLINE: str = "Geotechnical Analysis for Informed Applications"
-APP_VERSION: str = "0.2.0"
+APP_VERSION: str = "0.2.1"
 APP_AUTHOR: str = "Andres Ospina Parra"
 APP_LICENSE: str = "MIT"
 

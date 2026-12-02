@@ -12,7 +12,7 @@ back up or copy like any other folder.
 ## Download (Windows)
 
 1. Go to [Releases](https://github.com/andodesignslab-ship-it/gaia-releases/releases/latest)
-   and download `GAIA-v0.2.0-win64.zip`.
+   and download `GAIA-v0.2.1-win64.zip`.
 2. Unzip it anywhere (for example `C:\Programs\GAIA`).
 3. Run `GAIA\GAIA.exe`.
 
@@ -37,8 +37,12 @@ because the build is not code-signed. Choose **More info → Run anyway**.
 
 Derived estimates, calculated from the tests above:
 
-- **Kozeny–Carman hydraulic conductivity** from the particle-size D10, dry
-  density and specific gravity (measured or assumed).
+- **Density from Moisture Content**: when the MC test measured the specimen
+  volume, Density can take ρ_wet and ρ_d from the MC record. Marking the wet
+  specimen as 100 % saturated gives porosity n = (ρ_wet − ρd)/ρw.
+- **Kozeny–Carman hydraulic conductivity** from the particle-size D10 and
+  porosity: measured porosity (saturated Density specimen) when available,
+  otherwise from dry density (Density or MC) and Gs (measured or assumed).
 - **Kozeny–Carman, organic-corrected**: when LOI is recorded, dry density and
   porosity can be estimated from organic content (Adams 1973 mixing model and
   a SOM–WHC saturating fit). The fit parameters are editable under

@@ -14,6 +14,16 @@ Equation reference:
     ρ_d,tmax   = Gs × ρ_water                                 (water @ 20 °C)
     Dr (%)     = 100 × ρ_d,max × (ρ_d - ρ_d,min)
                      / [ρ_d × (ρ_d,max - ρ_d,min)]
+
+Alternative ρ_wet / ρ_d source (v0.2.1): when the Moisture Content test
+measured the specimen volume (so volumetric water content exists), ρ_wet
+and ρ_d can be taken straight from the MC record:
+    ρ_wet = M_wet / V,   ρ_d = M_dry / V                     (MC record)
+
+Porosity from a 100 % saturated wet specimen (S = 1, all pores water):
+    n = (ρ_wet − ρ_d) / ρ_water                               (water @ 20 °C)
+    e = n / (1 − n)
+Only computed when the user marks the wet specimen as saturated.
 """
 
 from __future__ import annotations
@@ -60,6 +70,14 @@ class DensityResult:
     # Relative density (%), only computed when all three inputs exist.
     relative_density_pct: float | None = None
 
+    # Where ρ_wet / ρ_d came from: "ring" (measured here) | "mc_record".
+    bulk_density_source: str | None = None
+    # Porosity from a saturated wet specimen (S = 1).
+    specimen_saturated: bool = False
+    porosity: float | None = None                   # fraction 0–1
+    void_ratio: float | None = None
+    porosity_source: str | None = None              # "saturated_wet_dry"
+
     warnings: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
@@ -79,6 +97,11 @@ class DensityResult:
             "theoretical_max_dry_density_g_cm3":
                 self.theoretical_max_dry_density_g_cm3,
             "relative_density_pct": self.relative_density_pct,
+            "bulk_density_source": self.bulk_density_source,
+            "specimen_saturated": self.specimen_saturated,
+            "porosity": self.porosity,
+            "void_ratio": self.void_ratio,
+            "porosity_source": self.porosity_source,
             "warnings": list(self.warnings),
         }
 
@@ -92,6 +115,7 @@ def compute_density(
     *,
     w_pct_from_mc: float | None = None,
     gs_from_sg: float | None = None,
+    mc_bulk: dict[str, Any] | None = None,
 ) -> DensityResult:
     """Compute every density quantity the inputs support.
 
@@ -120,10 +144,26 @@ def compute_density(
     Never raises on missing sections. Non-physical values (negative
     masses, zero volumes) produce warnings and leave the affected
     results as None.
+
+    `mc_bulk` (optional) is the MC record's measured bulk densities:
+        {"wet_bulk_density_g_cm3": float, "dry_bulk_density_g_cm3": float,
+         "volume_cm3": float, "gravimetric_water_content_pct": float}
+    It is used when inputs["wet_bulk"]["source"] == "mc_record".
+    inputs["wet_bulk"]["saturated"] = True enables the porosity calc.
     """
     result = DensityResult()
 
-    _compute_wet_and_dry(inputs.get("wet_bulk"), w_pct_from_mc, result)
+    wet_section = inputs.get("wet_bulk")
+    source = (wet_section or {}).get("source", "ring") if isinstance(wet_section, dict) else "ring"
+    if source == "mc_record":
+        _take_wet_and_dry_from_mc(mc_bulk, result)
+    else:
+        _compute_wet_and_dry(wet_section, w_pct_from_mc, result)
+        if result.wet_bulk_density_g_cm3 is not None:
+            result.bulk_density_source = "ring"
+    if isinstance(wet_section, dict) and wet_section.get("saturated"):
+        result.specimen_saturated = True
+        _compute_saturated_porosity(result)
     _compute_max_density(inputs.get("max_density"), result)
     _compute_min_density(inputs.get("min_density"), result)
     _compute_theoretical_max(gs_from_sg, result)
@@ -183,6 +223,57 @@ def _compute_wet_and_dry(
         result.w_source = "mc_record"
         result.dry_bulk_density_g_cm3 = \
             result.wet_bulk_density_g_cm3 / (1.0 + w / 100.0)
+
+
+def _take_wet_and_dry_from_mc(
+    mc_bulk: dict[str, Any] | None,
+    result: DensityResult,
+) -> None:
+    """ρ_wet and ρ_d straight from the MC record (MC measured the volume)."""
+    if not isinstance(mc_bulk, dict):
+        result.warnings.append(
+            "Wet density source is the MC record, but MC has no measured "
+            "specimen volume (volumetric water content) for this sample."
+        )
+        return
+    rho_wet = _num(mc_bulk.get("wet_bulk_density_g_cm3"))
+    rho_d = _num(mc_bulk.get("dry_bulk_density_g_cm3"))
+    if rho_wet is None or rho_d is None or rho_wet <= 0 or rho_d <= 0:
+        result.warnings.append(
+            "MC record is missing ρ_wet / ρ_d — enter the specimen "
+            "geometry in the MC test, or measure ρ_wet here with a ring."
+        )
+        return
+    result.bulk_density_source = "mc_record"
+    result.wet_specimen_volume_cm3 = _num(mc_bulk.get("volume_cm3"))
+    result.wet_bulk_density_g_cm3 = rho_wet
+    result.dry_bulk_density_g_cm3 = rho_d
+    w = _num(mc_bulk.get("gravimetric_water_content_pct"))
+    if w is not None:
+        result.w_used_pct = w
+        result.w_source = "mc_record"
+
+
+def _compute_saturated_porosity(result: DensityResult) -> None:
+    """n = (ρ_wet − ρ_d)/ρ_water for a 100 % saturated specimen."""
+    rho_wet = result.wet_bulk_density_g_cm3
+    rho_d = result.dry_bulk_density_g_cm3
+    if rho_wet is None or rho_d is None:
+        result.warnings.append(
+            "Specimen marked 100 % saturated, but porosity needs both "
+            "ρ_wet and ρ_d (ρ_d needs MC)."
+        )
+        return
+    n = (rho_wet - rho_d) / RHO_WATER_20C
+    if not 0.0 < n < 1.0:
+        result.warnings.append(
+            f"Saturated porosity n = {n:.3f} is outside 0–1 — check ρ_wet, "
+            "ρ_d and whether the specimen was really saturated."
+        )
+        return
+    result.porosity = n
+    result.void_ratio = n / (1.0 - n)
+    result.porosity_source = "saturated_wet_dry"
 
 
 def _compute_max_density(
