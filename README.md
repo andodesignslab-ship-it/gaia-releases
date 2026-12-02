@@ -100,6 +100,7 @@ Issues and pull requests are welcome. Please keep equations in `calc.py`
 traceable to their standard or published source, and add or extend a verify
 script when you change a calculation.
 
-## License
+## Author and license
 
-[MIT](LICENSE)
+GAIA is written and maintained by **Andres Ospina Parra**.
+Released under the [MIT License](LICENSE).

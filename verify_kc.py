@@ -56,7 +56,7 @@ check("laser µm→mm", calc.d10_from_laser({"results": {"d_values": {"10": 12.5
 hyd = {"results": {"readings": [{"Dm_mm": 0.05, "Nm_pct": 5}, {"Dm_mm": 0.2, "Nm_pct": 15}]}}
 check("hydrometer D10", calc.d10_from_hydrometer(hyd), 0.1)
 
-# ---- 4. Organic relations (Felip's fits) ------------------------------------
+# ---- 4. Organic relations (default lab fits) ------------------------------------
 rel = DEFAULT_REFERENCE["rho_d_relation"]
 # SOC 10 % → LOI 17.24 % → graph shows ρd ≈ 0.44
 check("Adams SOC10 ≈ 0.437", round(calc.rho_d_adams(17.24, rel["rho_om"], rel["rho_min"]), 3), 0.437)

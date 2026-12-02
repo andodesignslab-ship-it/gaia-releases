@@ -13,7 +13,7 @@ Two relations, both functions of organic content (LOI, %):
   whc_relation   — saturating (hyperbolic) fit
         SOM = a·WHC/(b + WHC)       (SOM = LOI %, WHC = % at saturation)
 
-DEFAULTS are Felip's fits, supplied 2026-12-02 (GAIA S-001–S-033, n = 32,
+DEFAULTS are the lab's own fits, supplied 2026-12-02 (GAIA S-001–S-033, n = 32,
 Falcon tubes):
     Adams:      ρ_OM = 0.088 g/cm³, ρ_min = 2.53 g/cm³, R² = 0.86
                 SOC range ≈ 1.9–53 %  →  LOI ≈ 3.3–92 %

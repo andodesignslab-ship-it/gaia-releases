@@ -188,7 +188,7 @@ class OrganicReferenceDialog(QDialog):
         title = QLabel("Organic content → density / porosity")
         title.setStyleSheet("font-family: 'Cambria', serif; font-size: 20px; color: #1c1a15;")
         status = (
-            "Using GAIA defaults (your supplied fits) — not yet saved."
+            "Using GAIA default fits — not yet saved. Replace with your lab's calibration if you have one."
             if self._ref.get("is_default") else
             f"Last updated {str(self._ref.get('updated_at') or '—')[:19].replace('T', ' ')} "
             f"by {self._ref.get('updated_by') or '—'}  ·  "

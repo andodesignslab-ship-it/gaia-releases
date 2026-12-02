@@ -300,7 +300,7 @@ storage.append_edit_snapshot(
     new_results=r151.to_dict(),
     new_technician="Tech B",
     edited_at="2026-05-18T11:00:00",
-    edited_by="Felip",
+    edited_by="Lab Tech",
     reason="Corrected hydrometer reading at 60-min mark",
     new_hydrometer_equipment_id="eq-hyd-002",
 )

@@ -117,6 +117,8 @@ class MainWindow(QMainWindow):
         row.addSpacing(24)
         row.addLayout(view_box)
         row.addSpacing(24)
+        row.addLayout(self._meta_cell("AUTHOR", config.APP_AUTHOR.upper()))
+        row.addSpacing(24)
         row.addLayout(self._meta_cell("VERSION", f"v{config.APP_VERSION}"))
 
         return header

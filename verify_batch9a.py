@@ -158,7 +158,7 @@ storage.append_edit_snapshot(
     new_results=new_results,
     new_technician="Tech B",
     edited_at="2026-05-18T11:00:00",
-    edited_by="Felip",
+    edited_by="Lab Tech",
     reason="Corrected a mis-entry in run 2 water pH",
     new_ph_meter_equipment_id="eq-xyz",
 )

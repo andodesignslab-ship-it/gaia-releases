@@ -18,8 +18,9 @@ Upper limit: MAX_SECONDS (9999 h 59 min 59.9 s ≈ 416 days).
 
 from __future__ import annotations
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
+    QAbstractSpinBox,
     QComboBox,
     QDoubleSpinBox,
     QHBoxLayout,
@@ -45,6 +46,9 @@ from ..timefmt import (  # noqa: E402,F401  (re-exported)
 class DurationInput(QWidget):
     """Seconds / hh:mm:ss duration editor. Always reports seconds."""
 
+    #: Width that fits the hh:mm:ss boxes + mode selector without overlap.
+    PREFERRED_WIDTH: int = 360
+
     valueChanged = Signal(float)
 
     def __init__(
@@ -64,7 +68,7 @@ class DurationInput(QWidget):
 
         self._mode_combo = QComboBox()
         self._mode_combo.addItems([MODE_SECONDS, MODE_HMS])
-        self._mode_combo.setFixedWidth(88)
+        self._mode_combo.setFixedWidth(118)
         self._mode_combo.setToolTip(
             "Enter the time in seconds, or as hours : minutes : seconds "
             "for long tests. The value is stored in seconds either way."
@@ -78,7 +82,7 @@ class DurationInput(QWidget):
         self._sec_spin.setRange(self._minimum, MAX_SECONDS)
         self._sec_spin.setSingleStep(5.0)
         self._sec_spin.setSuffix("  s")
-        self._sec_spin.setFixedWidth(130)
+        self._sec_spin.setFixedWidth(150)
         sec_page = QWidget()
         sl = QHBoxLayout(sec_page)
         sl.setContentsMargins(0, 0, 0, 0)
@@ -86,28 +90,37 @@ class DurationInput(QWidget):
         sl.addStretch()
 
         # --- hh:mm:ss page -------------------------------------------- #
-        self._h_spin = QSpinBox()
+        # No up/down buttons and slim padding: with the app-wide spinbox
+        # padding + arrow buttons, three boxes cannot fit legibly.  Values
+        # are typed (mouse wheel / arrow keys still step them).
+        def _hms_box(box, width: int, suffix: str, tip: str):
+            box.setButtonSymbols(QAbstractSpinBox.NoButtons)
+            box.setAlignment(Qt.AlignCenter)
+            box.setSuffix(suffix)
+            box.setFixedWidth(width)
+            box.setToolTip(tip)
+            box.setStyleSheet("padding: 8px 4px;")
+            return box
+
+        self._h_spin = _hms_box(QSpinBox(), 78, " h", f"Hours (0–{MAX_HOURS})")
         self._h_spin.setRange(0, MAX_HOURS)
-        self._h_spin.setSuffix(" h")
-        self._h_spin.setFixedWidth(78)
-        self._m_spin = QSpinBox()
+        self._m_spin = _hms_box(QSpinBox(), 62, " m", "Minutes (0–59)")
         self._m_spin.setRange(0, 59)
-        self._m_spin.setSuffix(" m")
-        self._m_spin.setFixedWidth(60)
-        self._s_spin = QDoubleSpinBox()
+        self._s_spin = _hms_box(QDoubleSpinBox(), 74, " s", "Seconds (0–59.9)")
         self._s_spin.setDecimals(1)
         self._s_spin.setRange(0.0, 59.9)
-        self._s_spin.setSuffix(" s")
-        self._s_spin.setFixedWidth(70)
         hms_page = QWidget()
         hl = QHBoxLayout(hms_page)
         hl.setContentsMargins(0, 0, 0, 0)
-        hl.setSpacing(2)
-        hl.addWidget(self._h_spin)
-        hl.addWidget(QLabel(":"))
-        hl.addWidget(self._m_spin)
-        hl.addWidget(QLabel(":"))
-        hl.addWidget(self._s_spin)
+        hl.setSpacing(3)
+        for i, box in enumerate((self._h_spin, self._m_spin, self._s_spin)):
+            if i:
+                colon = QLabel(":")
+                colon.setFixedWidth(6)
+                colon.setAlignment(Qt.AlignCenter)
+                colon.setStyleSheet("font-weight: bold; background: transparent;")
+                hl.addWidget(colon)
+            hl.addWidget(box)
         hl.addStretch()
 
         self._stack.addWidget(sec_page)

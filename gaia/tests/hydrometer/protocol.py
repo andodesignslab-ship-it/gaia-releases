@@ -66,7 +66,7 @@ USDA_SILT_MAX_MM: float = 0.050
 def procedure_guidance() -> list[str]:
     """Stepwise procedure shown in the hydrometer data-entry form.
 
-    Sourced verbatim from Felip's D7928 lab protocol document.
+    Sourced verbatim from the lab's D7928 protocol document.
     """
     return [
         "1 · SAMPLE PREPARATION",

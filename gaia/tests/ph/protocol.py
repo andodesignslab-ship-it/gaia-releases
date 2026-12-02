@@ -39,7 +39,7 @@ PH_DECIMALS = 2
 def procedure_guidance() -> list[str]:
     """Stepwise procedure shown in the pH data-entry form.
 
-    Sourced verbatim from Felip's D4972 procedure specification.
+    Sourced verbatim from the lab's D4972 procedure specification.
     """
     return [
         "1 · PREPARATION OF THE SAMPLE",

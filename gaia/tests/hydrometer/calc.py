@@ -4,7 +4,7 @@ Hydrometer analysis (ASTM D7928-17) — calculation engine.
 Pure functions. No Qt, no I/O.
 
 All equation numbers refer to ASTM D7928-17. Constants are hard-coded
-from Felip's specification — do not infer or change without spec update.
+from the lab procedure specification — do not infer or change without spec update.
 
 Inputs structure (passed to compute_hydrometer):
     inputs = {

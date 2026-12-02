@@ -338,7 +338,7 @@ class PermCHDataEntryDialog(QDialog):
         )
 
         time_spin = DurationInput(time_s, minimum=0.0, mode=time_mode)
-        time_spin.setFixedWidth(236)
+        time_spin.setFixedWidth(DurationInput.PREFERRED_WIDTH)
         row_layout.addLayout(
             self._labeled_field("Collection time (t)", "s", time_spin,
                                 hint="Switch to hh:mm:ss for long collections.")

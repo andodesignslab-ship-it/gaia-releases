@@ -196,7 +196,7 @@ class PermFHDataEntryDialog(QDialog):
         hdr = QHBoxLayout()
         for col, width in [
             ("Trial", 40), ("h1 (cm)", 110), ("h2 (cm)", 110),
-            ("t  (s  or  hh:mm:ss)", 236), ("T (°C)", 85), ("k_T (cm/s)", 110),
+            ("t  (s  or  hh:mm:ss)", DurationInput.PREFERRED_WIDTH), ("T (°C)", 100), ("k_T (cm/s)", 110),
         ]:
             lbl = QLabel(col)
             lbl.setStyleSheet("font-size: 11px; color: #7b6b4a; font-weight: bold;")
@@ -269,8 +269,8 @@ class PermFHDataEntryDialog(QDialog):
         h1_spin   = _spin(0.01, 500.0,  h1_cm,        2, 110)
         h2_spin   = _spin(0.01, 500.0,  h2_cm,        2, 110)
         time_spin = DurationInput(time_s, minimum=0.0, mode=time_mode)
-        time_spin.setFixedWidth(236)
-        temp_spin = _spin(1.0,  40.0,   temperature_c, 1, 85)
+        time_spin.setFixedWidth(DurationInput.PREFERRED_WIDTH)
+        temp_spin = _spin(1.0,  40.0,   temperature_c, 1, 100)
 
         k_lbl = QLabel("—")
         k_lbl.setFixedWidth(100)

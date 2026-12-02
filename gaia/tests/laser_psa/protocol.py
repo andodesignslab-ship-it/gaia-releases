@@ -20,9 +20,9 @@ KC_G:     float = 980.665      # cm/s²  — gravitational acceleration
 KC_MU:    float = 0.01002      # g/(cm·s) — dynamic viscosity of water
 
 # Hazen (1892): k [m/s] = C_H × D10[mm]²
-# C_H = 1.0e-2 confirmed by Felip 2026-06-11.
+# C_H = 1.0e-2 confirmed per lab specification (2026-06-11).
 HAZEN_C_H: float = 1.0e-2
 
 # Terzaghi (rounded grains): k [cm/s] = C_S × (e³/(1+e)) × D10[cm]²
-# Single fixed value; angularity correction not applied per Felip 2026-06-11.
+# Single fixed value; angularity correction not applied per lab specification (2026-06-11).
 TERZAGHI_C_S: float = 200.0
