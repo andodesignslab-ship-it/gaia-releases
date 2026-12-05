@@ -104,6 +104,28 @@ Issues and pull requests are welcome. Please keep equations in `calc.py`
 traceable to their standard or published source, and add or extend a verify
 script when you change a calculation.
 
+## How to Cite
+
+If you use GAIA in your research, please cite it as:
+
+**APA:**
+> Ospina Parra, A. (2026). *GAIA: Geotechnical Analysis & Intelligence Assistant* (Version 0.2.1) [Software]. GitHub. https://github.com/andodesignslab-ship-it/gaia-releases
+
+**BibTeX:**
+```bibtex
+@software{ospina_parra_2026_gaia,
+  author    = {Ospina Parra, Andres},
+  title     = {{GAIA}: Geotechnical Analysis \& Intelligence Assistant},
+  year      = {2026},
+  version   = {0.2.1},
+  license   = {MIT},
+  url       = {https://github.com/andodesignslab-ship-it/gaia-releases},
+}
+```
+
+**Developed by:** Andres Ospina Parra  
+**License:** MIT — free to use, modify, and redistribute with attribution.
+
 ## Author and license
 
 GAIA is written and maintained by **Andres Ospina Parra**.
