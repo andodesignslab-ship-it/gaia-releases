@@ -114,8 +114,8 @@ If you use GAIA in your research or coursework, please cite it as:
 
 **APA:**
 > Ospina Parra, A. (2026). *GAIA — Geotechnical Analysis for Informed Applications*
-> (v0.2.1) [Software]. GitHub.
-> https://github.com/andodesignslab-ship-it/gaia-releases
+> (v0.2.1) [Software]. Zenodo.
+> https://doi.org/10.5281/zenodo.24868628
 
 **BibTeX:**
 ```bibtex
@@ -124,8 +124,9 @@ If you use GAIA in your research or coursework, please cite it as:
   title     = {{GAIA} -- {G}eotechnical {A}nalysis for {I}nformed {A}pplications},
   year      = {2026},
   version   = {0.2.1},
-  publisher = {GitHub},
-  url       = {https://github.com/andodesignslab-ship-it/gaia-releases},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.24868628},
+  url       = {https://doi.org/10.5281/zenodo.24868628},
   license   = {MIT}
 }
 ```
