@@ -104,27 +104,56 @@ Issues and pull requests are welcome. Please keep equations in `calc.py`
 traceable to their standard or published source, and add or extend a verify
 script when you change a calculation.
 
-## How to Cite
+**Found a bug or have a suggestion?**
+Open an issue at [github.com/andodesignslab-ship-it/gaia-releases/issues](https://github.com/andodesignslab-ship-it/gaia-releases/issues).
+Your feedback helps prioritize future tests, fixes, and improvements.
 
-If you use GAIA in your research, please cite it as:
+## Citing GAIA
+
+If you use GAIA in your research or coursework, please cite it as:
 
 **APA:**
-> Ospina Parra, A. (2026). *GAIA: Geotechnical Analysis & Intelligence Assistant* (Version 0.2.1) [Software]. GitHub. https://github.com/andodesignslab-ship-it/gaia-releases
+> Ospina Parra, A. (2026). *GAIA — Geotechnical Analysis for Informed Applications*
+> (v0.2.1) [Software]. GitHub.
+> https://github.com/andodesignslab-ship-it/gaia-releases
 
 **BibTeX:**
 ```bibtex
-@software{ospina_parra_2026_gaia,
+@software{ospina_parra_gaia_2026,
   author    = {Ospina Parra, Andres},
-  title     = {{GAIA}: Geotechnical Analysis \& Intelligence Assistant},
+  title     = {{GAIA} -- {G}eotechnical {A}nalysis for {I}nformed {A}pplications},
   year      = {2026},
   version   = {0.2.1},
-  license   = {MIT},
+  publisher = {GitHub},
   url       = {https://github.com/andodesignslab-ship-it/gaia-releases},
+  license   = {MIT}
 }
 ```
 
-**Developed by:** Andres Ospina Parra  
-**License:** MIT — free to use, modify, and redistribute with attribution.
+## AI Assistance Disclosure
+
+GAIA was developed with the assistance of **Claude** (Anthropic), an AI cloud-based
+coding assistant. AI assistance was used throughout the software development lifecycle,
+including code writing, debugging, UI design, protocol logic implementation, and
+documentation drafting.
+
+All AI-generated code and content was reviewed, validated, and approved by the author.
+The author remains fully responsible and accountable for the accuracy, design, and
+scientific integrity of this application, including all implemented ASTM protocols,
+calculation engines, and reported outputs.
+
+This disclosure follows the responsible AI use framework recommended by Springer Nature
+for scientific software and publications:
+
+> *"The use of machine learning and any AI tools for data analysis must be disclosed."*
+> — Nature Geoscience Editorial, Vol. 19, p. 1257 (2026).
+> https://doi.org/10.1038/s41561-026-02149-0
+
+**AI tool used:** Claude (Anthropic) — cloud-based large language model assistant  
+**Scope of use:** Software development, code generation, documentation  
+**Human oversight:** All outputs reviewed and validated by Andres Ospina Parra  
+**Data and protocols:** ASTM standards and constants supplied directly by the author;
+AI was not used to infer or generate scientific constants or tolerances
 
 ## Author and license
 
